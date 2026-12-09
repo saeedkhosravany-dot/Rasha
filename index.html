@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>منشی باشگاه</title>
+<style>
+:root{
+  --bg:#f3f4f6; --card:#ffffff; --primary:#0f766e; --primary-d:#115e59;
+  --text:#111827; --muted:#6b7280; --border:#e5e7eb; --danger:#dc2626;
+  --success:#16a34a; --warn:#f59e0b;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+body{
+  margin:0; font-family: 'Vazirmatn', Tahoma, sans-serif; background:var(--bg); color:var(--text);
+  padding-bottom:80px; font-size:15px;
+}
+header{
+  background:linear-gradient(135deg,#0f766e,#134e4a); color:#fff; padding:14px 16px;
+  display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:10;
+  box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
+header h1{font-size:17px; margin:0; font-weight:600}
+header .icon-btn{background:rgba(255,255,255,.15); border:0; color:#fff; padding:8px 10px; border-radius:8px; font-size:16px; cursor:pointer}
+main{padding:12px; max-width:640px; margin:0 auto}
+.card{background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h2{margin:0 0 10px; font-size:15px; color:var(--primary); display:flex; align-items:center; gap:6px}
+label{display:block; font-size:13px; color:var(--muted); margin:8px 0 4px}
+input,select{
+  width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px;
+  font-family:inherit; font-size:14px; background:#fafafa; color:var(--text);
+}
+input:focus,select:focus{outline:none; border-color:var(--primary); background:#fff}
+.row{display:flex; gap:8px}
+.row>div{flex:1}
+button.btn{
+  width:100%; padding:12px; border:0; border-radius:12px; font-family:inherit; font-size:15px;
+  font-weight:600; cursor:pointer; margin-top:12px; transition:.15s;
+}
+.btn-primary{background:var(--primary); color:#fff}
+.btn-primary:active{background:var(--primary-d)}
+.btn-outline{background:#fff; color:var(--primary); border:1.5px solid var(--primary)}
+.btn-danger{background:#fee2e2; color:var(--danger)}
+.btn-warn{background:#fef3c7; color:#92400e}
+.btn-telegram{background:#229ED9; color:#fff}
+.btn-sm{padding:7px 10px; font-size:12px; width:auto; margin:0; border-radius:8px}
+
+.tabs{display:flex; gap:6px; margin-bottom:12px; overflow-x:auto; padding-bottom:4px}
+.tab{flex:1; padding:10px; text-align:center; background:#fff; border-radius:10px; font-size:13px; cursor:pointer; border:1px solid var(--border); white-space:nowrap}
+.tab.active{background:var(--primary); color:#fff; border-color:var(--primary)}
+
+.item{
+  background:#fff; border-radius:12px; padding:12px; margin-bottom:8px; border:1px solid var(--border);
+}
+.item .title{font-weight:600; font-size:14px}
+.item .meta{font-size:12px; color:var(--muted); margin-top:4px; line-height:1.7}
+.item .actions{display:flex; gap:6px; margin-top:8px; flex-wrap:wrap}
+.badge{display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px; background:#ccfbf1; color:#115e59; margin-left:4px}
+.badge-warn{background:#fef3c7; color:#92400e}
+.badge-green{background:#dcfce7; color:#166534}
+.empty{text-align:center; color:var(--muted); padding:24px; font-size:13px}
+
+/* bottom nav */
+nav.bottom{
+  position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--border);
+  display:flex; z-index:20; padding-bottom: env(safe-area-inset-bottom);
+}
+nav.bottom button{
+  flex:1; background:none; border:0; padding:10px 0; font-family:inherit; font-size:11px;
+  color:var(--muted); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px;
+}
+nav.bottom button.active{color:var(--primary); font-weight:600}
+nav.bottom button span.ic{font-size:18px}
+
+.modal-back{
+  position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:50; display:none;
+  align-items:center; justify-content:center; padding:16px;
+}
+.modal-back.show{display:flex}
+.modal{
+  background:#fff; border-radius:16px; width:100%; max-width:480px; max-height:90vh; overflow-y:auto;
+  padding:16px;
+}
+.modal h3{margin:0 0 10px; font-size:16px}
+.hint{font-size:11px; color:var(--muted); margin-top:4px}
+.section-title{font-size:13px; color:var(--muted); margin:14px 0 6px; font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏋️ منشی باشگاه</h1>
+  <div>
+    <button class="icon-btn" onclick="openSettings()">⚙️</button>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<nav class="bottom">
+  <button data-tab="home" class="active" onclick="switchTab('home')"><span class="ic">🏠</span>خانه</button>
+  <button data-tab="members" onclick="switchTab('members')"><span class="ic">👥</span>اعضا</button>
+  <button data-tab="coaches" onclick="switchTab('coaches')"><span class="ic">🧑‍🏫</span>مربیان</button>
+  <button data-tab="finance" onclick="switchTab('finance')"><span class="ic">💰</span>مالی</button>
+</nav>
+
+<!-- ============ MODALS ============ -->
+<div class="modal-back" id="modalMember">
+  <div class="modal">
+    <h3 id="memberModalTitle">ثبت عضو جدید</h3>
+    <input type="hidden" id="memberId">
+    <label>نام</label><input id="mFirst" placeholder="نام">
+    <label>نام خانوادگی</label><input id="mLast" placeholder="نام خانوادگی">
+    <label>شماره تماس</label><input id="mPhone" placeholder="09..." inputmode="numeric">
+    <label>رشته ورزشی</label>
+    <select id="mSport">
+      <option>بدنسازی</option><option>فوتبال</option><option>والیبال</option>
+      <option>بسکتبال</option><option>شنا</option><option>کاراته</option>
+      <option>تکواندو</option><option>ژیمناستیک</option><option>یوگا</option>
+      <option>پینگ‌پنگ</option><option>بدمینتون</option><option>سایر</option>
+    </select>
+    <label>مربی</label>
+    <select id="mCoach"></select>
+    <label>روزهای کلاس</label>
+    <select id="mDays">
+      <option value="فرد">فرد (شنبه، دوشنبه، چهارشنبه)</option>
+      <option value="زوج">زوج (یکشنبه، سه‌شنبه، پنجشنبه)</option>
+      <option value="شنبه-چهارشنبه">شنبه تا چهارشنبه</option>
+      <option value="شنبه-پنجشنبه">شنبه تا پنجشنبه</option>
+      <option value="هرروزه">هر روزه</option>
+      <option value="جمعه">فقط جمعه</option>
+    </select>
+    <div class="row">
+      <div><label>ساعت شروع</label><input type="time" id="mStart" value="17:00"></div>
+      <div><label>ساعت پایان</label><input type="time" id="mEnd" value="18:30"></div>
+    </div>
+    <label>ماه ثبت‌نام (شمسی)</label>
+    <select id="mMonth"></select>
+    <label>شهریه ماهیانه (تومان)</label>
+    <input id="mFee" type="number" placeholder="مثلاً 500000" inputmode="numeric">
+    <button class="btn btn-primary" onclick="saveMember()">💾 ذخیره</button>
+    <button class="btn btn-outline" onclick="closeModal('modalMember')">انصراف</button>
+  </div>
+</div>
+
+<div class="modal-back" id="modalCoach">
+  <div class="modal">
+    <h3 id="coachModalTitle">ثبت مربی جدید</h3>
+    <input type="hidden" id="coachId">
+    <label>نام</label><input id="cFirst">
+    <label>نام خانوادگی</label><input id="cLast">
+    <label>شماره تماس</label><input id="cPhone" inputmode="numeric">
+    <label>رشته ورزشی</label>
+    <select id="cSport">
+      <option>بدنسازی</option><option>فوتبال</option><option>والیبال</option>
+      <option>بسکتبال</option><option>شنا</option><option>کاراته</option>
+      <option>تکواندو</option><option>ژیمناستیک</option><option>یوگا</option>
+      <option>پینگ‌پنگ</option><option>بدمینتون</option><option>سایر</option>
+    </select>
+    <label>روزهای هفته</label>
+    <select id="cDays">
+      <option value="فرد">فرد (شنبه، دوشنبه، چهارشنبه)</option>
+      <option value="زوج">زوج (یکشنبه، سه‌شنبه، پنجشنبه)</option>
+      <option value="شنبه-چهارشنبه">شنبه تا چهارشنبه</option>
+      <option value="شنبه-پنجشنبه">شنبه تا پنجشنبه</option>
+      <option value="هرروزه">هر روزه</option>
+      <option value="جمعه">فقط جمعه</option>
+    </select>
+    <div class="row">
+      <div><label>ساعت شروع</label><input type="time" id="cStart" value="17:00"></div>
+      <div><label>ساعت پایان</label><input type="time" id="cEnd" value="18:30"></div>
+    </div>
+    <label>درصد حقوق از شهریه هر شاگرد (%)</label>
+    <input id="cRate" type="number" value="40" inputmode="numeric" placeholder="مثلاً 40">
+    <div class="hint">مثلاً اگر ۴۰٪ باشد و شاگرد ۵۰۰٬۰۰۰ تومان شهریه بدهد، ۲۰۰٬۰۰۰ تومان به مربی می‌رسد.</div>
+    <label>حقوق ثابت ماهیانه (اختیاری)</label>
+    <input id="cFixed" type="number" value="0" inputmode="numeric">
+    <button class="btn btn-primary" onclick="saveCoach()">💾 ذخیره</button>
+    <button class="btn btn-outline" onclick="closeModal('modalCoach')">انصراف</button>
+  </div>
+</div>
+
+<div class="modal-back" id="modalSettings">
+  <div class="modal">
+    <h3>⚙️ تنظیمات تلگرام</h3>
+    <label>Bot Token</label>
+    <input id="setToken" placeholder="123456:ABC-DEF...">
+    <label>Chat ID مدیر</label>
+    <input id="setChat" placeholder="مثلاً 123456789">
+    <label>نام باشگاه</label>
+    <input id="setClub" placeholder="نام باشگاه شما">
+    <div class="hint">
+      ۱) در تلگرام به @BotFather پیام دهید و ربات بسازید.<br>
+      ۲) توکن را کپی کنید.<br>
+      ۳) به ربات خود یک پیام بدهید و در مرورگر باز کنید: api.telegram.org/bot&lt;TOKEN&gt;/getUpdates تا chat_id را ببینید.
+    </div>
+    <button class="btn btn-primary" onclick="saveSettings()">💾 ذخیره تنظیمات</button>
+    <button class="btn btn-outline" onclick="closeModal('modalSettings')">بستن</button>
+  </div>
+</div>
+
+<div class="modal-back" id="modalPay">
+  <div class="modal">
+    <h3>💵 پرداخت شهریه</h3>
+    <input type="hidden" id="payMemberId">
+    <p id="payMemberName" style="font-weight:600; margin:8px 0"></p>
+    <label>ماه (شمسی)</label>
+    <select id="payMonth"></select>
+    <label>مبلغ پرداختی (تومان)</label>
+    <input id="payAmount" type="number" inputmode="numeric">
+    <button class="btn btn-primary" onclick="savePayment()">✅ ثبت پرداخت</button>
+    <button class="btn btn-outline" onclick="closeModal('modalPay')">انصراف</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   داده‌های پایه و ذخیره‌سازی
+   ========================================================= */
+const LS = {
+  members:'club_members',
+  coaches:'club_coaches',
+  payments:'club_payments',
+  settings:'club_settings'
+};
+
+function load(key, def){ try{ return JSON.parse(localStorage.getItem(key)) ?? def }catch{ return def } }
+function save(key, val){ localStorage.setItem(key, JSON.stringify(val)) }
+
+let members   = load(LS.members, []);
+let coaches   = load(LS.coaches, []);
+let payments  = load(LS.payments, []);
+let settings  = load(LS.settings, {token:'', chat:'', club:'باشگاه ورزشی'});
+
+/* =========================================================
+   تقویم شمسی (تبدیل تاریخ میلادی ↔ شمسی)
+   ========================================================= */
+const PERSIAN_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+
+function gregorianToJalali(gy, gm, gd){
+  const g_d_m = [0,31,59,90,120,151,181,212,243,273,304,334];
+  let jy = (gy <= 1600) ? 0 : 979;
+  gy -= (gy <= 1600) ? 621 : 1600;
+  let gy2 = (gm > 2) ? (gy + 1) : gy;
+  let days = (365*gy) + Math.floor((gy2+3)/4) - Math.floor((gy2+99)/100) + Math.floor((gy2+399)/400) - 80 + gd + g_d_m[gm-1];
+  jy += 33 * Math.floor(days/12053);
+  days %= 12053;
+  jy += 4 * Math.floor(days/1461);
+  days %= 1461;
+  if(days > 365){ jy += Math.floor((days-1)/365); days = (days-1)%365; }
+  const jm = (days < 186) ? 1 + Math.floor(days/31) : 7 + Math.floor((days-186)/30);
+  const jd = 1 + ((days < 186) ? (days%31) : ((days-186)%30));
+  return {jy, jm, jd};
+}
+
+function todayJalali(){
+  const now = new Date();
+  return gregorianToJalali(now.getFullYear(), now.getMonth()+1, now.getDate());
+}
+
+function jalaliToStr(j){
+  return `${j.jy}/${String(j.jm).padStart(2,'0')}/${String(j.jd).padStart(2,'0')}`;
+}
+
+function currentJalaliMonthKey(){
+  const j = todayJalali();
+  return `${j.jy}-${String(j.jm).padStart(2,'0')}`;
+}
+
+function monthKeyToLabel(key){
+  if(!key) return '';
+  const [y,m] = key.split('-');
+  return `${PERSIAN_MONTHS[parseInt(m)-1]} ${y}`;
+}
+
+function buildMonthOptions(selectedKey){
+  // ۱۲ ماه سال جاری شمسی + چند ماه قبل
+  const now = todayJalali();
+  const opts = [];
+  for(let y = now.jy - 1; y <= now.jy + 1; y++){
+    for(let m = 1; m <= 12; m++){
+      const key = `${y}-${String(m).padStart(2,'0')}`;
+      opts.push(`<option value="${key}" ${key===selectedKey?'selected':''}>${PERSIAN_MONTHS[m-1]} ${y}</option>`);
+    }
+  }
+  return opts.join('');
+}
+
+/* =========================================================
+   ناوبری تب‌ها
+   ========================================================= */
+let currentTab = 'home';
+
+function switchTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('nav.bottom button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  render();
+}
+
+function render(){
+  const app = document.getElementById('app');
+  if(currentTab === 'home')      app.innerHTML = renderHome();
+  if(currentTab === 'members')   app.innerHTML = renderMembers();
+  if(currentTab === 'coaches')   app.innerHTML = renderCoaches();
+  if(currentTab === 'finance')   app.innerHTML = renderFinance();
+}
+
+/* =========================================================
+   صفحه خانه
+   ========================================================= */
+function renderHome(){
+  const j = todayJalali();
+  const totalMembers = members.length;
+  const totalCoaches = coaches.length;
+  const monthKey = currentJalaliMonthKey();
+  const monthLabel = monthKeyToLabel(monthKey);
+  const monthPaid = payments.filter(p=>p.month===monthKey).reduce((s,p)=>s+Number(p.amount||0),0);
+  const monthDue = members.reduce((s,m)=>s+Number(m.fee||0),0);
+  const unreadMsg = members.filter(m=>!payments.some(p=>p.memberId===m.id && p.month===monthKey)).length;
+
+  return `
+    <div class="card">
+      <h2>📅 امروز</h2>
+      <div style="font-size:22px; font-weight:700; color:var(--primary)">${jalaliToStr(j)}</div>
+      <div class="meta" style="color:var(--muted); font-size:13px; margin-top:4px">${monthLabel}</div>
+    </div>
+
+    <div class="row">
+      <div class="card" style="text-align:center">
+        <div style="font-size:26px">👥</div>
+        <div style="font-size:22px; font-weight:700">${totalMembers}</div>
+        <div style="font-size:12px; color:var(--muted)">عضو فعال</div>
+      </div>
+      <div class="card" style="text-align:center">
+        <div style="font-size:26px">🧑‍🏫</div>
+        <div style="font-size:22px; font-weight:700">${totalCoaches}</div>
+        <div style="font-size:12px; color:var(--muted)">مربی</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>💵 وضعیت مالی ${monthLabel}</h2>
+      <div style="display:flex; justify-content:space-between; margin:6px 0">
+        <span>دریافتی:</span><b style="color:var(--success)">${fmt(monthPaid)} تومان</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin:6px 0">
+        <span>شهریه کل:</span><b>${fmt(monthDue)} تومان</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin:6px 0">
+        <span>بدهکار:</span><b style="color:var(--danger)">${unreadMsg} نفر</b>
+      </div>
+    </div>
+
+    <button class="btn btn-telegram" onclick="sendReportToTelegram()">
+      📤 ارسال گزارش ماه جاری به تلگرام مدیر
+    </button>
+    <button class="btn btn-outline" onclick="openMemberModal()">➕ ثبت عضو جدید</button>
+    <button class="btn btn-outline" onclick="openCoachModal()">➕ ثبت مربی جدید</button>
+  `;
+}
+
+/* =========================================================
+   اعضا
+   ========================================================= */
+function renderMembers(){
+  if(!members.length){
+    return `
+      <div class="card">
+        <h2>👥 اعضا</h2>
+        <div class="empty">هنوز عضوی ثبت نشده است.</div>
+        <button class="btn btn-primary" onclick="openMemberModal()">➕ ثبت اولین عضو</button>
+      </div>`;
+  }
+  return `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center">
+        <h2 style="margin:0">👥 اعضا (${members.length})</h2>
+        <button class="btn btn-sm btn-primary" onclick="openMemberModal()">➕ افزودن</button>
+      </div>
+    </div>
+    ${members.map(m=>{
+      const coach = coaches.find(c=>c.id===m.coachId);
+      const monthKey = currentJalaliMonthKey();
+      const paid = payments.some(p=>p.memberId===m.id && p.month===monthKey);
+      return `
+        <div class="item">
+          <div class="title">${m.first} ${m.last}
+            ${paid?'<span class="badge badge-green">پرداخت شد</span>':'<span class="badge badge-warn">بدهکار</span>'}
+          </div>
+          <div class="meta">
+            🏅 ${m.sport} • 🧑‍🏫 ${coach?coach.first+' '+coach.last:'—'}<br>
+            📅 ${daysLabel(m.days)} • 🕐 ${m.start} - ${m.end}<br>
+            📞 ${m.phone||'—'} • 💰 ${fmt(m.fee)} تومان
+          </div>
+          <div class="actions">
+            <button class="btn btn-sm btn-outline" onclick="editMember('${m.id}')">✏️ ویرایش</button>
+            <button class="btn btn-sm btn-primary" onclick="openPayModal('${m.id}')">💵 شهریه</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteMember('${m.id}')">🗑</button>
+          </div>
+        </div>`;
+    }).join('')}
+  `;
+}
+
+function daysLabel(d){
+  return {
+    'فرد':'فرد (ش،د،چ)',
+    'زوج':'زوج (ی،س،پ)',
+    'شنبه-چهارشنبه':'شنبه تا چهارشنبه',
+    'شنبه-پنجشنبه':'شنبه تا پنجشنبه',
+    'هرروزه':'هر روزه',
+    'جمعه':'فقط جمعه'
+  }[d] || d;
+}
+
+function openMemberModal(id){
+  document.getElementById('memberModalTitle').textContent = id ? 'ویرایش عضو' : 'ثبت عضو جدید';
+  document.getElementById('memberId').value = id || '';
+  const coachSel = document.getElementById('mCoach');
+  coachSel.innerHTML = coaches.length
+    ? coaches.map(c=>`<option value="${c.id}">${c.first} ${c.last} — ${c.sport}</option>`).join('')
+    : '<option value="">— ابتدا مربی ثبت کنید —</option>';
+
+  document.getElementById('mMonth').innerHTML = buildMonthOptions(currentJalaliMonthKey());
+
+  if(id){
+    const m = members.find(x=>x.id===id);
+    if(m){
+      document.getElementById('mFirst').value = m.first;
+      document.getElementById('mLast').value = m.last;
+      document.getElementById('mPhone').value = m.phone || '';
+      document.getElementById('mSport').value = m.sport;
+      document.getElementById('mCoach').value = m.coachId || '';
+      document.getElementById('mDays').value = m.days;
+      document.getElementById('mStart').value = m.start;
+      document.getElementById('mEnd').value = m.end;
+      document.getElementById('mFee').value = m.fee;
+      document.getElementById('mMonth').value = m.month || currentJalaliMonthKey();
+    }
+  } else {
+    ['mFirst','mLast','mPhone','mFee'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('mStart').value='17:00';
+    document.getElementById('mEnd').value='18:30';
+  }
+  document.getElementById('modalMember').classList.add('show');
+}
+
+function saveMember(){
+  const id = document.getElementById('memberId').value;
+  const data = {
+    first: val('mFirst'), last: val('mLast'), phone: val('mPhone'),
+    sport: val('mSport'), coachId: val('mCoach'), days: val('mDays'),
+    start: val('mStart'), end: val('mEnd'), month: val('mMonth'),
+    fee: Number(val('mFee')||0)
+  };
+  if(!data.first || !data.last){ alert('نام و نام خانوادگی الزامی است'); return; }
+  if(!data.coachId){ alert('ابتدا یک مربی ثبت کنید'); return; }
+
+  if(id){
+    const idx = members.findIndex(m=>m.id===id);
+    members[idx] = {...members[idx], ...data};
+  } else {
+    members.push({id: crypto.randomUUID(), ...data, createdAt: Date.now()});
+  }
+  save(LS.members, members);
+  closeModal('modalMember');
+  render();
+}
+
+function editMember(id){ openMemberModal(id); }
+function deleteMember(id){
+  if(!confirm('حذف شود؟')) return;
+  members = members.filter(m=>m.id!==id);
+  payments = payments.filter(p=>p.memberId!==id);
+  save(LS.members, members); save(LS.payments, payments);
+  render();
+}
+
+/* =========================================================
+   مربیان
+   ========================================================= */
+function renderCoaches(){
+  if(!coaches.length){
+    return `
+      <div class="card">
+        <h2>🧑‍🏫 مربیان</h2>
+        <div class="empty">هنوز مربی ثبت نشده است.</div>
+        <button class="btn btn-primary" onclick="openCoachModal()">➕ ثبت اولین مربی</button>
+      </div>`;
+  }
+  const monthKey = currentJalaliMonthKey();
+  return `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center">
+        <h2 style="margin:0">🧑‍🏫 مربیان (${coaches.length})</h2>
+        <button class="btn btn-sm btn-primary" onclick="openCoachModal()">➕ افزودن</button>
+      </div>
+    </div>
+    ${coaches.map(c=>{
+      const students = members.filter(m=>m.coachId===c.id);
+      const salary = calcCoachSalary(c, monthKey);
+      return `
+        <div class="item">
+          <div class="title">${c.first} ${c.last}</div>
+          <div class="meta">
+            🏅 ${c.sport}<br>
+            📅 ${daysLabel(c.days)} • 🕐 ${c.start} - ${c.end}<br>
+            👥 ${students.length} شاگرد • 📞 ${c.phone||'—'}<br>
+            💰 حقوق این ماه: <b style="color:var(--primary)">${fmt(salary)} تومان</b>
+            <span class="badge">${c.rate}% از شهریه</span>
+          </div>
+          <div class="actions">
+            <button class="btn btn-sm btn-outline" onclick="editCoach('${c.id}')">✏️ ویرایش</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteCoach('${c.id}')">🗑</button>
+          </div>
+        </div>`;
+    }).join('')}
+  `;
+}
+
+function calcCoachSalary(coach, monthKey){
+  const students = members.filter(m=>m.coachId===coach.id);
+  const totalFee = students.reduce((s,m)=>s+Number(m.fee||0),0);
+  const percent = totalFee * (Number(coach.rate||0)/100);
+  return Math.round(percent + Number(coach.fixed||0));
+}
+
+function openCoachModal(id){
+  document.getElementById('coachModalTitle').textContent = id ? 'ویرایش مربی' : 'ثبت مربی جدید';
+  document.getElementById('coachId').value = id || '';
+  if(id){
+    const c = coaches.find(x=>x.id===id);
+    if(c){
+      document.getElementById('cFirst').value = c.first;
+      document.getElementById('cLast').value = c.last;
+      document.getElementById('cPhone').value = c.phone || '';
+      document.getElementById('cSport').value = c.sport;
+      document.getElementById('cDays').value = c.days;
+      document.getElementById('cStart').value = c.start;
+      document.getElementById('cEnd').value = c.end;
+      document.getElementById('cRate').value = c.rate;
+      document.getElementById('cFixed').value = c.fixed || 0;
+    }
+  } else {
+    ['cFirst','cLast','cPhone'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('cStart').value='17:00';
+    document.getElementById('cEnd').value='18:30';
+    document.getElementById('cRate').value='40';
+    document.getElementById('cFixed').value='0';
+  }
+  document.getElementById('modalCoach').classList.add('show');
+}
+
+function saveCoach(){
+  const id = document.getElementById('coachId').value;
+  const data = {
+    first: val('cFirst'), last: val('cLast'), phone: val('cPhone'),
+    sport: val('cSport'), days: val('cDays'), start: val('cStart'), end: val('cEnd'),
+    rate: Number(val('cRate')||0), fixed: Number(val('cFixed')||0)
+  };
+  if(!data.first || !data.last){ alert('نام و نام خانوادگی الزامی است'); return; }
+  if(id){
+    const idx = coaches.findIndex(c=>c.id===id);
+    coaches[idx] = {...coaches[idx], ...data};
+  } else {
+    coaches.push({id: crypto.randomUUID(), ...data, createdAt: Date.now()});
+  }
+  save(LS.coaches, coaches);
+  closeModal('modalCoach');
+  render();
+}
+
+function editCoach(id){ openCoachModal(id); }
+function deleteCoach(id){
+  if(!confirm('حذف شود؟')) return;
+  coaches = coaches.filter(c=>c.id!==id);
+  members = members.map(m=>m.coachId===id ? {...m, coachId:''} : m);
+  save(LS.coaches, coaches); save(LS.members, members);
+  render();
+}
+
+/* =========================================================
+   مالی
+   ========================================================= */
+function renderFinance(){
+  const monthKey = currentJalaliMonthKey();
+  const monthLabel = monthKeyToLabel(monthKey);
+  const paid = payments.filter(p=>p.month===monthKey);
+  const totalPaid = paid.reduce((s,p)=>s+Number(p.amount||0),0);
+  const totalDue = members.reduce((s,m)=>s+Number(m.fee||0),0);
+  const coachSalaries = coaches.map(c=>({
+    coach: c, salary: calcCoachSalary(c, monthKey)
+  }));
+  const totalSalary = coachSalaries.reduce((s,c)=>s+c.salary,0);
+
+  return `
+    <div class="card">
+      <h2>💰 گزارش ${monthLabel}</h2>
+      <div style="display:flex; justify-content:space-between; margin:6px 0">
+        <span>شهریه دریافتی:</span><b style="color:var(--success)">${fmt(totalPaid)} ت</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin:6px 0">
+        <span>کل شهریه:</span><b>${fmt(totalDue)} ت</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin:6px 0">
+        <span>حقوق مربیان:</span><b style="color:var(--danger)">${fmt(totalSalary)} ت</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin:6px 0; border-top:1px solid var(--border); padding-top:8px">
+        <span>سود خالص:</span><b style="color:var(--primary); font-size:17px">${fmt(totalPaid - totalSalary)} ت</b>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🧑‍🏫 حقوق مربیان</h2>
+      ${coachSalaries.length ? coachSalaries.map(cs=>{
+        const students = members.filter(m=>m.coachId===cs.coach.id).length;
+        return `
+          <div style="padding:8px 0; border-bottom:1px solid var(--border)">
+            <div style="display:flex; justify-content:space-between">
+              <b>${cs.coach.first} ${cs.coach.last}</b>
+              <b style="color:var(--primary)">${fmt(cs.salary)} ت</b>
+            </div>
+            <div style="font-size:12px; color:var(--muted); margin-top:4px">
+              ${students} شاگرد • ${cs.coach.rate}% + ثابت ${fmt(cs.coach.fixed)} ت
+            </div>
+          </div>`;
+      }).join('') : '<div class="empty">مربی ثبت نشده</div>'}
+    </div>
+
+    <button class="btn btn-telegram" onclick="sendReportToTelegram()">📤 ارسال گزارش به تلگرام</button>
+  `;
+}
+
+/* =========================================================
+   پرداخت شهریه
+   ========================================================= */
+function openPayModal(memberId){
+  const m = members.find(x=>x.id===memberId);
+  if(!m) return;
+  document.getElementById('payMemberId').value = memberId;
+  document.getElementById('payMemberName').textContent = `${m.first} ${m.last} — ${m.sport}`;
+  document.getElementById('payMonth').innerHTML = buildMonthOptions(currentJalaliMonthKey());
+  document.getElementById('payAmount').value = m.fee;
+  document.getElementById('modalPay').classList.add('show');
+}
+
+function savePayment(){
+  const memberId = document.getElementById('payMemberId').value;
+  const month = document.getElementById('payMonth').value;
+  const amount = Number(document.getElementById('payAmount').value||0);
+  if(!amount){ alert('مبلغ را وارد کنید'); return; }
+  // اگر قبلاً برای این ماه پرداختی هست، حذف و جایگزین شود
+  payments = payments.filter(p=>!(p.memberId===memberId && p.month===month));
+  payments.push({id: crypto.randomUUID(), memberId, month, amount, date: Date.now()});
+  save(LS.payments, payments);
+  closeModal('modalPay');
+  render();
+}
+
+/* =========================================================
+   تنظیمات
+   ========================================================= */
+function openSettings(){
+  document.getElementById('setToken').value = settings.token || '';
+  document.getElementById('setChat').value  = settings.chat  || '';
+  document.getElementById('setClub').value  = settings.club  || '';
+  document.getElementById('modalSettings').classList.add('show');
+}
+function saveSettings(){
+  settings.token = val('setToken').trim();
+  settings.chat  = val('setChat').trim();
+  settings.club  = val('setClub').trim();
+  save(LS.settings, settings);
+  closeModal('modalSettings');
+  alert('✅ تنظیمات ذخیره شد');
+}
+
+/* =========================================================
+   ارسال به تلگرام
+   ========================================================= */
+async function sendReportToTelegram(){
+  if(!settings.token || !settings.chat){
+    alert('⚠️ ابتدا در تنظیمات ⚙️ توکن ربات و chat_id را وارد کنید.');
+    openSettings();
+    return;
+  }
+  const monthKey = currentJalaliMonthKey();
+  const monthLabel = monthKeyToLabel(monthKey);
+  const paid = payments.filter(p=>p.month===monthKey);
+  const totalPaid = paid.reduce((s,p)=>s+Number(p.amount||0),0);
+  const totalDue = members.reduce((s,m)=>s+Number(m.fee||0),0);
+
+  let msg = `📊 <b>گزارش ماهانه باشگاه</b>\n`;
+  msg += `<b>${settings.club || 'باشگاه ورزشی'}</b>\n`;
+  msg += `📅 ماه: <b>${monthLabel}</b>\n`;
+  msg += `━━━━━━━━━━━━━━\n\n`;
+
+  msg += `<b>👥 اعضا (${members.length} نفر):</b>\n`;
+  if(members.length === 0) msg += `— عضوی ثبت نشده —\n`;
+  members.forEach((m, i)=>{
+    const coach = coaches.find(c=>c.id===m.coachId);
+    const isPaid = payments.some(p=>p.memberId===m.id && p.month===monthKey);
+    msg += `${i+1}. <b>${m.first} ${m.last}</b>\n`;
+    msg += `   🏅 ${m.sport}\n`;
+    msg += `   🧑‍🏫 ${coach?coach.first+' '+coach.last:'—'}\n`;
+    msg += `   📅 ${daysLabel(m.days)} | 🕐 ${m.start}–${m.end}\n`;
+    msg += `   💰 ${fmt(m.fee)} تومان ${isPaid?'✅':'❌'}\n\n`;
+  });
+
+  msg += `━━━━━━━━━━━━━━\n<b>🧑‍🏫 مربیان (${coaches.length} نفر):</b>\n`;
+  if(coaches.length === 0) msg += `— مربی ثبت نشده —\n`;
+  coaches.forEach((c, i)=>{
+    const students = members.filter(m=>m.coachId===c.id);
+    const salary = calcCoachSalary(c, monthKey);
+    msg += `${i+1}. <b>${c.first} ${c.last}</b>\n`;
+    msg += `   🏅 ${c.sport}\n`;
+    msg += `   📅 ${daysLabel(c.days)} | 🕐 ${c.start}–${c.end}\n`;
+    msg += `   👥 ${students.length} شاگرد\n`;
+    msg += `   💰 حقوق: <b>${fmt(salary)}</b> تومان\n\n`;
+  });
+
+  msg += `━━━━━━━━━━━━━━\n`;
+  msg += `💵 <b>خلاصه مالی:</b>\n`;
+  msg += `• شهریه کل: <b>${fmt(totalDue)}</b> ت\n`;
+  msg += `• دریافتی: <b>${fmt(totalPaid)}</b> ت\n`;
+  msg += `• بدهکار: <b>${fmt(totalDue - totalPaid)}</b> ت\n`;
+
+  const totalSalary = coaches.reduce((s,c)=>s+calcCoachSalary(c, monthKey),0);
+  msg += `• حقوق مربیان: <b>${fmt(totalSalary)}</b> ت\n`;
+  msg += `• سود خالص: <b>${fmt(totalPaid - totalSalary)}</b> ت\n`;
+
+  const url = `https://api.telegram.org/bot${settings.token}/sendMessage`;
+  try{
+    const res = await fetch(url, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ chat_id: settings.chat, text: msg, parse_mode:'HTML' })
+    });
+    const data = await res.json();
+    if(data.ok){
+      alert('✅ گزارش با موفقیت به تلگرام ارسال شد');
+    } else {
+      alert('❌ خطا در ارسال: ' + (data.description || 'نامشخص'));
+    }
+  }catch(e){
+    alert('❌ خطای شبکه: ' + e.message);
+  }
+}
+
+/* =========================================================
+   ابزار
+   ========================================================= */
+function val(id){ return document.getElementById(id).value }
+function fmt(n){ return Number(n||0).toLocaleString('fa-IR') }
+function closeModal(id){ document.getElementById(id).classList.remove('show') }
+
+/* بستن مدال با کلیک بیرون */
+document.querySelectorAll('.modal-back').forEach(mb=>{
+  mb.addEventListener('click', e=>{ if(e.target===mb) mb.classList.remove('show'); });
+});
+
+/* شروع */
+render();
+</script>
+</body>
+</html>
