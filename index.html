@@ -449,8 +449,9 @@ main{min-width:0}
     </div>
    </div>
    <div class="notice">
-    بر اساس فایل «وزنه»: ۱۶ جلسه تمرین. جلسات <strong>۴، ۸، ۱۲ و ۱۶</strong> با برچسب <strong>«انفجاری»</strong> مشخص شده‌اند (۳ جلسه تمرین و یک جلسه به مدت ۱۰ ثانیه اجرای حرکات انفجاری).<br>
-    ردیف اول جدول «تاریخ (روز/ماه)» و ردیف‌های بعدی «نوع حرکت / مقدار» است. برای افزودن حرکت جدید روی «＋ ردیف حرکت» بزنید.
+    بر اساس فایل «وزنه»: ۱۶ جلسه تمرین. جلسات <strong>۴، ۸، ۱۲ و ۱۶</strong> با برچسب <strong>«انفجاری»</strong> مشخص شده‌اند.<br>
+    در هر ردیف، کنار شماره ردیف، نام حرکت را وارد کنید. ستون‌های جلسه ۱ تا ۱۶ فقط مقدار/تاریخ هر جلسه را نگه می‌دارند.<br>
+    بعد از جلسه ۱۶، ستون <strong>«روش اجرا»</strong> اضافه شده که می‌توانید عکس یا فیلم کوتاه آموزش حرکت (از جمله MP4) را ضمیمه کنید و همان‌جا پخش و مشاهده کنید. فایل‌ها روی همین دستگاه ذخیره می‌شوند.
    </div>
    <div id="weightsTable" class="train-table-wrap"></div>
   </div>
@@ -586,7 +587,7 @@ main{min-width:0}
      </select>
     </div>
     <button class="btn danger" style="width:100%" onclick="clearAll()">حذف همه اطلاعات این دستگاه</button>
-    <p class="muted">نسخه ۳٫۶ · مستقل و آفلاین</p>
+    <p class="muted">نسخه ۳٫۷ · مستقل و آفلاین</p>
    </div>
   </div>
  </section>
@@ -749,7 +750,7 @@ main{min-width:0}
 <script>
 /* ============ CORE ============ */
 const $=id=>document.getElementById(id);
-const DBKEY='rah_ghahremani_v9';
+const DBKEY='rah_ghahremani_v10';
 let data={
  tasks:[],habits:[],habitChecks:{},goals:[],notes:[],cycles:[],finance:[],
  recurring:[],psych7:{},psych11:{},
@@ -1350,43 +1351,120 @@ function delMeasureRow(rid){if(!confirm('این مرحله حذف شود؟'))ret
 function clearMeasure(){if(confirm('تمام جدول سایزگیری پاک شود؟')){data.measure={head:{name:'',birth:'',ageGroup:'',idealWeight:''},rows:[]};save()}}
 function setMeasureVal(rid,key,val){const row=data.measure.rows.find(r=>r.id===rid);if(!row)return;row[key]=val;saveSilent()}
 
-/* ============ WEIGHT TRAINING TABLE ============ */
+/* ============ WEIGHT TRAINING TABLE (UPDATED) ============ */
 const WEIGHT_SESSIONS=16;
 const EXPLOSIVE_SESSIONS=[4,8,12,16];
-function renderWeights(){
+
+/* Media files are kept in IndexedDB so MP4 videos are not limited by
+   localStorage's small quota. Only their metadata remains in the planner data. */
+const WEIGHT_MEDIA_DB='rah_ghahremani_media_v1';
+const WEIGHT_MEDIA_STORE='weight_media';
+let weightMediaDbPromise=null;
+let weightMediaUrls={};
+
+function openWeightMediaDB(){
+ if(!('indexedDB' in window))return Promise.reject(new Error('ذخیره‌سازی فایل در این مرورگر پشتیبانی نمی‌شود'));
+ if(weightMediaDbPromise)return weightMediaDbPromise;
+ weightMediaDbPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open(WEIGHT_MEDIA_DB,1);
+  req.onupgradeneeded=()=>{
+   const db=req.result;
+   if(!db.objectStoreNames.contains(WEIGHT_MEDIA_STORE))db.createObjectStore(WEIGHT_MEDIA_STORE);
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error('خطا در باز کردن فضای ذخیره‌سازی ویدئو'));
+ });
+ return weightMediaDbPromise;
+}
+async function putWeightMedia(rid,blob){
+ const db=await openWeightMediaDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(WEIGHT_MEDIA_STORE,'readwrite');
+  tx.objectStore(WEIGHT_MEDIA_STORE).put(blob,String(rid));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('ذخیره فایل ناموفق بود'));
+  tx.onabort=()=>reject(tx.error||new Error('ذخیره فایل لغو شد'));
+ });
+}
+async function getWeightMedia(rid){
+ const db=await openWeightMediaDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(WEIGHT_MEDIA_STORE,'readonly'),req=tx.objectStore(WEIGHT_MEDIA_STORE).get(String(rid));
+  req.onsuccess=()=>resolve(req.result||null);
+  req.onerror=()=>reject(req.error||new Error('خواندن فایل ناموفق بود'));
+ });
+}
+async function deleteWeightMediaBlob(rid){
+ try{
+  const db=await openWeightMediaDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(WEIGHT_MEDIA_STORE,'readwrite');
+   tx.objectStore(WEIGHT_MEDIA_STORE).delete(String(rid));
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+ }catch(err){console.warn('حذف فایل رسانه:',err)}
+ if(weightMediaUrls[rid]){URL.revokeObjectURL(weightMediaUrls[rid]);delete weightMediaUrls[rid]}
+}
+async function getWeightMediaSource(row){
+ const media=row.media||null;if(!media)return '';
+ if(media.dataUrl)return media.dataUrl; // Compatibility with older saved data.
+ if(media.storage==='indexeddb'){
+  const blob=await getWeightMedia(row.id);
+  if(!blob)return '';
+  if(weightMediaUrls[row.id])URL.revokeObjectURL(weightMediaUrls[row.id]);
+  weightMediaUrls[row.id]=URL.createObjectURL(blob);
+  return weightMediaUrls[row.id];
+ }
+ return '';
+}
+async function renderWeights(){
  const el=$('weightsTable');if(!el)return;
  const rows=data.weights||[];
- let h='<table class="train-table"><thead><tr><th>ردیف</th>';
+ let h='<table class="train-table"><thead><tr><th>ردیف</th><th>نوع حرکت</th>';
  for(let i=1;i<=WEIGHT_SESSIONS;i++){
   const isExp=EXPLOSIVE_SESSIONS.includes(i);
   h+=`<th>${isExp?'<span style="color:var(--danger);font-weight:bold">انفجاری</span>':''}${isExp?'<br>':''}جلسه ${fa(i)}</th>`;
  }
- h+='<th>حذف</th></tr></thead><tbody>';
- h+='<tr><td class="rowlabel">تاریخ (روز/ماه)</td>';
+ h+='<th>روش اجرا (عکس/فیلم)</th><th>حذف</th></tr></thead><tbody>';
+ h+='<tr><td class="rowlabel">تاریخ (روز/ماه)</td><td></td>';
  for(let i=1;i<=WEIGHT_SESSIONS;i++){
   const key='date'+i;
   h+=`<td><input value="${esc(rows[0]&&rows[0][key]||'')}" onchange="setWeightDate('${key}',this.value)" placeholder="روز/ماه"></td>`;
  }
- h+='<td></td></tr>';
+ h+='<td></td><td></td></tr>';
  if(!rows.length){
-  h+='<tr><td class="rowlabel">نوع حرکت</td><td colspan="'+WEIGHT_SESSIONS+'" style="color:var(--muted);font-size:10px">روی «＋ ردیف حرکت» بزنید تا ردیف حرکت اضافه شود.</td><td></td></tr>';
+  h+='<tr><td class="rowlabel">—</td><td>—</td><td colspan="'+WEIGHT_SESSIONS+'" style="color:var(--muted);font-size:10px">روی «＋ ردیف حرکت» بزنید تا ردیف حرکت اضافه شود.</td><td>—</td><td></td></tr>';
  }else{
-  rows.forEach((r,idx)=>{
-   if(r._dateRow)return;
+  for(let idx=0;idx<rows.length;idx++){
+   const r=rows[idx];if(r._dateRow)continue;
    h+=`<tr><td class="rowlabel">${fa(idx+1)}</td>`;
-   h+=`<td colspan="${WEIGHT_SESSIONS}">`;
-   h+='<div style="display:grid;grid-template-columns:repeat('+WEIGHT_SESSIONS+',minmax(70px,1fr));gap:4px">';
+   h+=`<td><input value="${esc(r.type||'')}" onchange="setWeightVal('${r.id}','type',this.value)" placeholder="نوع حرکت" style="min-width:90px"></td>`;
    for(let i=1;i<=WEIGHT_SESSIONS;i++){
-    const tk='t'+i,vk='v'+i;
-    const isExp=EXPLOSIVE_SESSIONS.includes(i);
-    h+=`<div style="border:1px solid ${isExp?'var(--danger)':'var(--line)'};border-radius:7px;padding:3px;display:grid;gap:3px">
-      <input placeholder="نوع حرکت" value="${esc(r[tk]||'')}" onchange="setWeightVal('${r.id}','${tk}',this.value)" style="font-size:9px;padding:4px">
-      <input placeholder="مقدار" value="${esc(r[vk]||'')}" onchange="setWeightVal('${r.id}','${vk}',this.value)" style="font-size:9px;padding:4px">
-    </div>`;
+    const vk='v'+i,isExp=EXPLOSIVE_SESSIONS.includes(i);
+    h+=`<td><input value="${esc(r[vk]||'')}" onchange="setWeightVal('${r.id}','${vk}',this.value)" placeholder="${isExp?'۱۰ ثانیه':''}" style="border-color:${isExp?'var(--danger)':'var(--line)'}"></td>`;
    }
-   h+='</div>';
-   h+=`</td><td><button class="btn small ghost danger" onclick="delWeightRow('${r.id}')">حذف</button></td></tr>`;
-  });
+   const media=r.media||null;
+   h+='<td>';
+   if(media){
+    const src=await getWeightMediaSource(r);
+    if(src){
+     if(media.type==='video'){
+      const mime=media.mime||'';
+      h+=`<video src="${src}" controls playsinline preload="metadata" style="width:min(220px,100%);max-height:160px;border-radius:8px;display:block;margin:auto;background:#000" aria-label="ویدئوی روش اجرای حرکت"></video>`;
+      h+=`<small style="display:block;color:var(--muted);margin-top:4px;max-width:220px;overflow-wrap:anywhere">${esc(media.name||'ویدئو')}</small>`;
+     }else{
+      h+=`<img src="${src}" alt="روش اجرا" style="max-width:120px;max-height:90px;border-radius:8px;display:block;margin:auto">`;
+     }
+     h+=`<button class="btn small ghost danger" onclick="removeWeightMedia('${r.id}')" style="margin-top:4px">حذف رسانه</button>`;
+    }else{
+     h+=`<span class="muted">فایل ذخیره‌شده پیدا نشد</span><br><button class="btn small" onclick="removeWeightMedia('${r.id}')">حذف پیوند</button>`;
+    }
+   }else{
+    h+=`<label class="btn small" style="display:inline-block;text-align:center;cursor:pointer">＋ عکس/فیلم
+      <input type="file" accept="image/*,video/*,.mp4,video/mp4" hidden onchange="uploadWeightMedia('${r.id}',event)"></label>`;
+   }
+   h+='</td>';
+   h+=`<td><button class="btn small ghost danger" onclick="delWeightRow('${r.id}')">حذف</button></td></tr>`;
+  }
  }
  h+='</tbody></table>';
  el.innerHTML=h;
@@ -1396,14 +1474,50 @@ function addWeightRow(){
  data.weights.push({id:id(),type:''});
  save();toast('ردیف حرکت اضافه شد');
 }
-function delWeightRow(rid){if(!confirm('این ردیف حذف شود؟'))return;data.weights=data.weights.filter(r=>r.id!==rid);save()}
-function clearWeights(){if(confirm('تمام جدول تمرین وزنه پاک شود؟')){data.weights=[];save()}}
+async function delWeightRow(rid){
+ if(!confirm('این ردیف حذف شود؟'))return;
+ await deleteWeightMediaBlob(rid);
+ data.weights=data.weights.filter(r=>r.id!==rid);save();
+}
+async function clearWeights(){
+ if(!confirm('تمام جدول تمرین وزنه پاک شود؟'))return;
+ for(const r of (data.weights||[]))if(r.media)await deleteWeightMediaBlob(r.id);
+ data.weights=[];save();
+}
 function setWeightVal(rid,key,val){const row=data.weights.find(r=>r.id===rid);if(!row)return;row[key]=val;saveSilent()}
 function setWeightDate(key,val){
  if(!data.weights)data.weights=[];
  let r=data.weights.find(x=>x._dateRow);
  if(!r){r={id:id(),_dateRow:true};data.weights.unshift(r)}
  r[key]=val;saveSilent();
+}
+async function uploadWeightMedia(rid,e){
+ const f=e.target.files&&e.target.files[0];if(!f)return;
+ const row=data.weights.find(r=>r.id===rid);if(!row)return;
+ const isVideo=f.type.startsWith('video/')||/\.mp4$/i.test(f.name);
+ const isMp4=isVideo&&(f.type==='video/mp4'||/\.mp4$/i.test(f.name));
+ if(isVideo&&!isMp4&&!f.type.startsWith('video/')){
+  toast('فرمت ویدئو پشتیبانی نمی‌شود');e.target.value='';return;
+ }
+ if(isVideo&&f.type&&f.type!=='video/mp4'&&!f.type.startsWith('video/')){
+  toast('لطفاً فایل ویدئویی معتبر انتخاب کنید');e.target.value='';return;
+ }
+ try{
+  await putWeightMedia(rid,f);
+  row.media={type:isVideo?'video':'image',storage:'indexeddb',name:f.name,mime:f.type||(isMp4?'video/mp4':'') ,size:f.size};
+  saveSilent();await renderWeights();
+  toast(isVideo?'ویدئو ذخیره شد؛ برای پخش روی دکمه ▶ بزنید':'عکس ذخیره شد');
+ }catch(err){
+  console.error(err);
+  toast('ذخیره فایل انجام نشد؛ فضای ذخیره‌سازی مرورگر را بررسی کنید');
+ }finally{e.target.value=''}
+}
+async function removeWeightMedia(rid){
+ const row=data.weights.find(r=>r.id===rid);if(!row)return;
+ if(confirm('رسانه این حرکت حذف شود؟')){
+  await deleteWeightMediaBlob(rid);
+  row.media=null;saveSilent();await renderWeights();toast('رسانه حذف شد');
+ }
 }
 
 /* ============ HEART RATE TABLE ============ */
@@ -1544,17 +1658,9 @@ const CHAMP_TESTS=[
  {id:'butterfly',title:'۱۵) پروانه از حالت نشسته',method:'نشسته نوک انگشتان دست به زمین و ایستاده و کف دست‌ها به هم برخورد. ۲۰ مرتبه.',fields:['ضربان قبل','زمان (ثانیه)','ضربان بعد']}
 ];
 function champAutoKeys(testId,fields){
- // For test 12 (ruler) and 13 (longjump), mark average fields as auto
  const auto={};
- if(testId==='ruler'){
-  // fields indices: 0,1,2 -> avg 3 ; 4,5,6 -> avg 7
-  auto[3]={inputs:[0,1,2]};
-  auto[7]={inputs:[4,5,6]};
- }
- if(testId==='longjump'){
-  // fields 0,1,2 -> avg 3
-  auto[3]={inputs:[0,1,2]};
- }
+ if(testId==='ruler'){auto[3]={inputs:[0,1,2]};auto[7]={inputs:[4,5,6]}}
+ if(testId==='longjump'){auto[3]={inputs:[0,1,2]}}
  return auto;
 }
 function renderChamp(){
@@ -1567,7 +1673,7 @@ function renderChamp(){
    const key=t.id+'__'+f;const val=saved[key]||'';
    const isAuto=!!auto[idx];
    h+=`<div class="field"><label>${f}${isAuto?' <span style="color:var(--gold)">(خودکار)</span>':''}</label>
-     <input ${isAuto?'readonly':''} value="${esc(val)}" onchange="setChampVal('${t.id}','${key}',this.value,${idx})" data-champ-test="${t.id}" data-champ-idx="${idx}" data-champ-key="${esc(key)}" placeholder="${isAuto?'محاسبه خودکار':''}"></div>`;
+     <input ${isAuto?'readonly':''} value="${esc(val)}" onchange="setChampVal('${t.id}','${key}',this.value,${idx})"></div>`;
   });
   h+='</div></div>';
  });
@@ -1577,15 +1683,12 @@ function setChampVal(testId,key,val,idx){
  if(!data.champ)data.champ={};
  data.champ[key]=val;
  if(testId==='ruler'||testId==='longjump'){
-  // find test def
   const t=CHAMP_TESTS.find(x=>x.id===testId);
   if(t){
    const auto=champAutoKeys(testId,t.fields);
-   // if changed input belongs to an average group, recalc
-   if(auto[idx]){
-    // recalc all groups
-    Object.keys(auto).forEach(avgIdx=>{
-     const group=auto[avgIdx].inputs;
+   Object.keys(auto).forEach(avgIdx=>{
+    const group=auto[avgIdx].inputs;
+    if(group.includes(idx)||auto[idx]){
      const vals=group.map(i=>parseFloat(data.champ[testId+'__'+t.fields[i]]||'')).filter(x=>!isNaN(x));
      if(vals.length){
       const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
@@ -1593,26 +1696,11 @@ function setChampVal(testId,key,val,idx){
      }else{
       data.champ[testId+'__'+t.fields[avgIdx]]='';
      }
-    });
-   } else {
-    // input changed, recalc groups containing this input
-    Object.keys(auto).forEach(avgIdx=>{
-     const group=auto[avgIdx].inputs;
-     if(group.includes(idx)){
-      const vals=group.map(i=>parseFloat(data.champ[testId+'__'+t.fields[i]]||'')).filter(x=>!isNaN(x));
-      if(vals.length){
-       const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
-       data.champ[testId+'__'+t.fields[avgIdx]]=avg.toFixed(2);
-      }else{
-       data.champ[testId+'__'+t.fields[avgIdx]]='';
-      }
-     }
-    });
-   }
+    }
+   });
   }
  }
- saveSilent();
- renderChamp();
+ saveSilent();renderChamp();
 }
 function saveChamp(){save();toast('اطلاعات تست قهرمانی ذخیره شد')}
 function clearChamp(){if(confirm('تمام اطلاعات تست قهرمانی پاک شود؟')){data.champ={};save()}}
@@ -1675,16 +1763,32 @@ function progressGoal(i){let g=data.goals.find(x=>x.id===i);if(g)g.progress=Math
 function del(type,i){if(confirm('این مورد حذف شود؟')){data[type]=data[type].filter(x=>x.id!==i);save()}}
 
 /* ============ BACKUP / RESTORE / CSV ============ */
-function backup(){
- let blob=new Blob([JSON.stringify({...data,backupCreated:new Date().toISOString()},null,2)],{type:'application/json'}),a=document.createElement('a');
- a.href=URL.createObjectURL(blob);
- a.download='rah-ghahremani-backup-'+todayKey().replaceAll('/','-')+'.json';
- a.click();URL.revokeObjectURL(a.href);toast('فایل پشتیبان آماده شد');
+async function blobToDataUrl(blob){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(reader.result);
+  reader.onerror=()=>reject(reader.error||new Error('خواندن فایل ناموفق بود'));
+  reader.readAsDataURL(blob);
+ });
+}
+async function backup(){
+ try{
+  const snapshot=JSON.parse(JSON.stringify(data));
+  for(const row of (snapshot.weights||[])){
+   if(row.media&&row.media.storage==='indexeddb'){
+    const blob=await getWeightMedia(row.id);
+    if(blob)row.media={type:row.media.type,name:row.media.name,mime:row.media.mime||blob.type,dataUrl:await blobToDataUrl(blob)};
+   }
+  }
+  const blob=new Blob([JSON.stringify({...snapshot,backupCreated:new Date().toISOString()},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='rah-ghahremani-backup-'+todayKey().replaceAll('/','-')+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('فایل پشتیبان آماده شد');
+ }catch(err){console.error(err);toast('تهیه پشتیبان کامل نشد؛ فضای ذخیره‌سازی را بررسی کنید')}
 }
 function restore(e){
  let f=e.target.files[0];if(!f)return;
  let r=new FileReader();
- r.onload=()=>{
+ r.onload=async()=>{
   try{
    let x=JSON.parse(r.result);
    if(!x.tasks||!x.settings)throw Error();
@@ -1695,6 +1799,14 @@ function restore(e){
     if(!data.analysis)data.analysis={columns:[]};
     if(!data.measure)data.measure={head:{name:'',birth:'',ageGroup:'',idealWeight:''},rows:[]};
     if(!data.weights)data.weights=[];if(!data.heart)data.heart=[];if(!data.rope)data.rope=[];if(!data.cooper)data.cooper=[];if(!data.champ)data.champ={};
+    for(const row of data.weights){
+     if(row.media&&row.media.dataUrl){
+      const response=await fetch(row.media.dataUrl);
+      const blob=await response.blob();
+      await putWeightMedia(row.id,blob);
+      row.media={type:row.media.type||((blob.type||'').startsWith('video/')?'video':'image'),storage:'indexeddb',name:row.media.name||'رسانه',mime:row.media.mime||blob.type,size:blob.size};
+     }
+    }
     applyTheme(data.settings.theme||'dark');
     save();toast('بازیابی انجام شد');
    }
